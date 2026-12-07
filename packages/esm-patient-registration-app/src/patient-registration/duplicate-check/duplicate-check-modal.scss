@@ -1,0 +1,46 @@
+@use '@carbon/layout';
+@use '@carbon/type';
+@use '@carbon/colors';
+
+.intro {
+  @include type.type-style('body-01');
+  margin-bottom: layout.$spacing-05;
+}
+
+.matches {
+  list-style: none;
+  margin: 0 0 layout.$spacing-05;
+  padding: 0;
+}
+
+.match {
+  border: 1px solid colors.$gray-20;
+  border-left: 4px solid colors.$magenta-50;
+  padding: layout.$spacing-04;
+  margin-bottom: layout.$spacing-03;
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-02;
+  align-items: flex-start;
+}
+
+.matchTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.name {
+  @include type.type-style('heading-compact-02');
+}
+
+.details {
+  @include type.type-style('body-compact-01');
+  color: colors.$gray-70;
+}
+
+.reasons {
+  @include type.type-style('helper-text-01');
+  color: colors.$gray-60;
+}

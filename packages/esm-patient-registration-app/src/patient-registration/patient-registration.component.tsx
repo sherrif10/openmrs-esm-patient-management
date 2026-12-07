@@ -24,6 +24,13 @@ import { type CapturePhotoProps, type FormValues } from './patient-registration.
 import { type SavePatientForm, SavePatientTransactionManager } from './form-manager';
 import { useInitialAddressFieldValues, useInitialFormValues, usePatientUuidMap } from './patient-registration-hooks';
 import BeforeSavePrompt from './before-save-prompt.component';
+import DuplicateCheckModal from './duplicate-check/duplicate-check-modal.component';
+import {
+  blocks,
+  checkDuplicates,
+  type DuplicateCheckResult,
+  reviewNote,
+} from './duplicate-check/duplicate-check.resource';
 import styles from './patient-registration.scss';
 
 let exportedInitialFormValuesForTesting = {} as FormValues;
@@ -82,7 +89,48 @@ export const PatientRegistration: React.FC<PatientRegistrationProps> = ({ savePa
       .filter((s) => s);
   }, [config.sections, config.sectionDefinitions]);
 
+  // MediHealth: possible duplicates found when "Register patient" was clicked, waiting for review
+  const [duplicates, setDuplicates] = useState<{
+    result: DuplicateCheckResult;
+    values: FormValues;
+    helpers: FormikHelpers<FormValues>;
+  } | null>(null);
+
   const onFormSubmit = async (values: FormValues, helpers: FormikHelpers<FormValues>) => {
+    if (!inEditMode && !isOffline) {
+      helpers.setSubmitting(true);
+      try {
+        const result = await checkDuplicates(values);
+        if (result?.enabled && result.level !== 'NONE' && result.matches?.length) {
+          setDuplicates({ result, values, helpers });
+          helpers.setSubmitting(false);
+          return;
+        }
+      } catch (error) {
+        // the check is a help, not a gate: the server still holds a strong duplicate
+        console.warn('Duplicate patient check failed', error);
+      }
+    }
+    return savePatient(values, helpers);
+  };
+
+  const registerAnyway = (reason: string | null) => {
+    if (!duplicates) {
+      return;
+    }
+    const { result, values, helpers } = duplicates;
+    setDuplicates(null);
+    if (reason && result.reviewAttributeType && blocks(result.level)) {
+      const user = currentSession?.user?.person?.display ?? currentSession?.user?.display ?? '';
+      values.attributes = {
+        ...(values.attributes ?? {}),
+        [result.reviewAttributeType]: reviewNote(result.matches, reason, user),
+      };
+    }
+    void savePatient(values, helpers);
+  };
+
+  const savePatient = async (values: FormValues, helpers: FormikHelpers<FormValues>) => {
     const abortController = new AbortController();
     helpers.setSubmitting(true);
 
@@ -202,6 +250,19 @@ export const PatientRegistration: React.FC<PatientRegistrationProps> = ({ savePa
       {(props) => (
         <Form className={styles.form}>
           <BeforeSavePrompt when={Object.keys(props.touched).length > 0} redirect={target} />
+          {duplicates && (
+            <DuplicateCheckModal
+              result={duplicates.result}
+              onClose={() => setDuplicates(null)}
+              onRegisterAnyway={registerAnyway}
+              onOpenPatient={(uuid) => {
+                // chosen on purpose: no "discard changes?" prompt, nothing is saved
+                setDuplicates(null);
+                // BeforeSavePrompt strips exactly this prefix before navigating
+                setTarget(`${window['getOpenmrsSpaBase']()}patient/${uuid}/chart`);
+              }}
+            />
+          )}
           <div className={styles.formContainer}>
             {/* Navigation Sidebar */}
             <div className={styles.stickyColumn}>

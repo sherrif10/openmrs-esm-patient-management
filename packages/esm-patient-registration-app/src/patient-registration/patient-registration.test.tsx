@@ -8,7 +8,7 @@ import React from 'react';
 import { vi, describe, it, expect, test, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { useParams } from 'react-router-dom';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import {
   type FetchResponse,
   getDefaultsFromConfigSchema,
@@ -33,6 +33,12 @@ const mockUseConfig = vi.mocked(useConfig<RegistrationConfig>);
 const mockUsePatient = vi.mocked(usePatient);
 const mockUseParams = vi.mocked(useParams);
 const mockUseInitialFormValues = vi.mocked(useInitialFormValues);
+
+// MediHealth: no duplicates for these tests (the duplicate check has its own tests)
+vi.mock('./duplicate-check/duplicate-check.resource', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./duplicate-check/duplicate-check.resource')>()),
+  checkDuplicates: vi.fn().mockResolvedValue({ enabled: true, level: 'NONE', matches: [] }),
+}));
 
 vi.mock('./field/field.resource', () => ({
   useConcept: vi.fn().mockImplementation((uuid: string) => {
@@ -335,6 +341,7 @@ describe('Registering a new patient', () => {
     await fillRequiredFields();
     const registerButton = await screen.findByRole('button', { name: /register patient/i });
     await user.click(registerButton);
+    await waitFor(() => expect(mockSavePatient).toHaveBeenCalled());
     expect(mockSavePatient).toHaveBeenCalledWith(
       expect.objectContaining({
         identifiers: [], // Note: Identifier story may need test data update when complete
@@ -394,6 +401,7 @@ describe('Registering a new patient', () => {
     const registerButton = await screen.findByRole('button', { name: /register patient/i });
     await user.click(registerButton);
 
+    await waitFor(() => expect(mockSaveEncounter).toHaveBeenCalled());
     expect(mockSavePatient).toHaveBeenCalled();
 
     expect(mockSaveEncounter).toHaveBeenCalledWith(
@@ -431,6 +439,9 @@ describe('Registering a new patient', () => {
 
     await user.click(registerPatientButton);
 
+    await waitFor(() =>
+      expect(mockShowSnackbar).toHaveBeenCalledWith(expect.objectContaining({ subtitle: 'an error message' })),
+    );
     expect(mockSavePatient).toHaveBeenCalledTimes(1);
     expect(mockSaveEncounter).toHaveBeenCalledTimes(1);
 
@@ -438,6 +449,7 @@ describe('Registering a new patient', () => {
     mockSaveEncounter.mockResolvedValue({} as FetchResponse);
 
     await user.click(registerPatientButton);
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success' })));
     expect(mockSavePatient).toHaveBeenCalledTimes(2);
     expect(mockSaveEncounter).toHaveBeenCalledTimes(2);
 
