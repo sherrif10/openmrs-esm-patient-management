@@ -85,4 +85,18 @@ describe('DuplicateCheckModal', () => {
     expect(screen.queryByTestId('register-anyway')).not.toBeInTheDocument();
     expect(screen.getByTestId('open-existing-patient')).toBeInTheDocument();
   });
+
+  it('Open this patient hands the existing patient back to the form', async () => {
+    const onOpenPatient = vi.fn();
+    render(
+      <DuplicateCheckModal
+        result={result('STRONG')}
+        onClose={vi.fn()}
+        onRegisterAnyway={vi.fn()}
+        onOpenPatient={onOpenPatient}
+      />,
+    );
+    await userEvent.click(screen.getByTestId('open-existing-patient'));
+    expect(onOpenPatient).toHaveBeenCalledWith('p1');
+  });
 });

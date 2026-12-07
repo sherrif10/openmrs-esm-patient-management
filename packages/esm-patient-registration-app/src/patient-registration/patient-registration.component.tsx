@@ -255,6 +255,12 @@ export const PatientRegistration: React.FC<PatientRegistrationProps> = ({ savePa
               result={duplicates.result}
               onClose={() => setDuplicates(null)}
               onRegisterAnyway={registerAnyway}
+              onOpenPatient={(uuid) => {
+                // chosen on purpose: no "discard changes?" prompt, nothing is saved
+                setDuplicates(null);
+                // BeforeSavePrompt strips exactly this prefix before navigating
+                setTarget(`${window['getOpenmrsSpaBase']()}patient/${uuid}/chart`);
+              }}
             />
           )}
           <div className={styles.formContainer}>

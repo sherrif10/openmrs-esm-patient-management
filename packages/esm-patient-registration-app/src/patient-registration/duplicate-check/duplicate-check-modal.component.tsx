@@ -19,6 +19,8 @@ interface DuplicateCheckModalProps {
   onClose: () => void;
   /** Register anyway; reason is required when the matches hold the registration. */
   onRegisterAnyway: (reason: string | null) => void;
+  /** Leave the form for the existing patient (without the "discard changes?" prompt). */
+  onOpenPatient?: (patientUuid: string) => void;
 }
 
 const levelTag = (m: DuplicateMatch, t: (k: string, d: string) => string) => {
@@ -37,7 +39,12 @@ const levelTag = (m: DuplicateMatch, t: (k: string, d: string) => string) => {
  * different person with a reason, which is kept on the new record. A confirmed duplicate (same
  * unique identifier) cannot be registered again.
  */
-const DuplicateCheckModal: React.FC<DuplicateCheckModalProps> = ({ result, onClose, onRegisterAnyway }) => {
+const DuplicateCheckModal: React.FC<DuplicateCheckModalProps> = ({
+  result,
+  onClose,
+  onRegisterAnyway,
+  onOpenPatient,
+}) => {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
   const held = blocks(result.level);
@@ -96,7 +103,9 @@ const DuplicateCheckModal: React.FC<DuplicateCheckModalProps> = ({ result, onClo
                 kind="tertiary"
                 size="sm"
                 data-testid="open-existing-patient"
-                onClick={() => navigate({ to: `\${openmrsSpaBase}patient/${m.uuid}/chart` })}>
+                onClick={() =>
+                  onOpenPatient ? onOpenPatient(m.uuid) : navigate({ to: `\${openmrsSpaBase}patient/${m.uuid}/chart` })
+                }>
                 {t('openExistingPatient', 'Open this patient')}
               </Button>
             </li>
